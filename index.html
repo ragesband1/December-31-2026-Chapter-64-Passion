@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PASSION: Deos of Camedilo — 3D WebGL RPG</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #060913; font-family: 'Inter', sans-serif; color: #f1f5f9;
+    }
+    .font-title { font-family: 'Cinzel', serif; }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    .glass {
+      background: rgba(10, 15, 30, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    .glass-gold {
+      background: rgba(20, 16, 10, 0.84);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.2);
+    }
+    .btn-cyber {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border: 1px solid rgba(186, 230, 253, 0.45);
+      box-shadow: 0 4px 18px rgba(14, 165, 233, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-cyber:hover { filter: brightness(1.15); transform: translateY(-1px); }
+    .btn-cyber:active { transform: translateY(1px); }
+    .btn-gold {
+      background: linear-gradient(135deg, #d97706, #fbbf24);
+      color: #0b0f19;
+      border: 1px solid rgba(254, 243, 199, 0.6);
+      box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-gold:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-danger {
+      background: linear-gradient(135deg, #991b1b, #ef4444);
+      border: 1px solid rgba(254, 202, 202, 0.4);
+      box-shadow: 0 4px 18px rgba(239, 68, 68, 0.35);
+    }
+    .dmg-float {
+      position: fixed; pointer-events: none; z-index: 30;
+      font-weight: 800; text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+      animation: floatUp 0.9s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -64px) scale(1.3); }
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,0.5); border-radius: 99px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56,189,248,0.5); border-radius: 99px; }
+    #minimap-canvas { border-radius: 9999px; border: 2px solid rgba(56, 189, 248, 0.55); background: rgba(6, 12, 24, 0.85); }
+    .pulse-glow { animation: pulseGlow 2s infinite; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(56,189,248,0.35); }
+      50% { box-shadow: 0 0 26px rgba(56,189,248,0.85); }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Floating Damage Container -->
+  <div id="damage-layer" class="fixed inset-0 pointer-events-none z-30 overflow-hidden"></div>
+
+  <!-- TITLE / CLASS SELECTION SCREEN -->
+  <div id="title-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/90 via-slate-900/80 to-sky-950/90">
+    <div class="glass rounded-3xl max-w-4xl w-full p-6 md:p-8 text-center custom-scroll max-h-[95vh] overflow-y-auto">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold tracking-wider uppercase mb-3">
+        Chapter 64 • Silva Wolfran Beatitude • April 22, 2017
+      </div>
+      <h1 class="font-title text-3xl sm:text-5xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-white to-amber-300 drop-shadow mb-2">
+        PASSION: DEOS OF CAMEDILO
+      </h1>
+      <p class="text-slate-300 text-sm sm:text-base max-w-2xl mx-auto mb-5">
+        Conquer Pride with Humility. Master ICT inside the 3D Camedilo Academy courtyard. Defeat Lord Hubris, unleash the <span class="text-sky-300 font-bold">SPACEBAR Shockwave</span>, and ascend to <span class="text-amber-300 font-bold">Level 100 Endless Mode</span>.
+      </p>
+
+      <!-- Persistent High Score Banner -->
+      <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto mb-6">
+        <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Best Score</div>
+          <div id="ts-best-score" class="text-lg font-extrabold text-amber-300">0</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Best Level</div>
+          <div id="ts-best-level" class="text-lg font-extrabold text-sky-300">1</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Bosses Slain</div>
+          <div id="ts-best-bosses" class="text-lg font-extrabold text-rose-400">0</div>
+        </div>
+      </div>
+
+      <!-- Class Selection -->
+      <div class="text-xs uppercase tracking-widest text-sky-300 font-bold mb-3">Choose Deos's Starting Class</div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+        <button data-class="scholar" class="class-card text-left rounded-2xl p-4 bg-slate-900/85 border-2 border-sky-400 ring-2 ring-sky-400/30 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sky-300 text-base">💻 ICT Scholar</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">HIGH DMG</span>
+          </div>
+          <p class="text-xs text-slate-300 mb-2">Massive Shockwave power and sharp code-blade attacks.</p>
+          <div class="text-[11px] text-slate-400 space-y-0.5">
+            <div>HP: 130 | ATK: 34 | DEF: 8 | SPD: 1.0x</div>
+          </div>
+        </button>
+
+        <button data-class="tactician" class="class-card text-left rounded-2xl p-4 bg-slate-900/85 border-2 border-slate-700 hover:border-amber-400 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-amber-300 text-base">🛡️ Humble Tactician</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">TANK</span>
+          </div>
+          <p class="text-xs text-slate-300 mb-2">High defense and endurance rooted in patience & humility.</p>
+          <div class="text-[11px] text-slate-400 space-y-0.5">
+            <div>HP: 190 | ATK: 24 | DEF: 16 | SPD: 0.95x</div>
+          </div>
+        </button>
+
+        <button data-class="artisan" class="class-card text-left rounded-2xl p-4 bg-slate-900/85 border-2 border-slate-700 hover:border-emerald-400 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-emerald-300 text-base">⚡ Cyber Artisan</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200">AGILE</span>
+          </div>
+          <p class="text-xs text-slate-300 mb-2">Fast movement and rapid Shockwave recharge to clear crowds.</p>
+          <div class="text-[11px] text-slate-400 space-y-0.5">
+            <div>HP: 145 | ATK: 28 | DEF: 10 | SPD: 1.25x</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="btn-play" class="btn-gold pulse-glow px-8 py-3.5 rounded-2xl font-extrabold text-base tracking-wide uppercase cursor-pointer">
+          ▶ Play Game
+        </button>
+        <button id="btn-title-story" class="glass px-5 py-3.5 rounded-2xl font-semibold text-sm text-sky-200 hover:text-white cursor-pointer">
+          📖 Read Chapter 64 Story
+        </button>
+        <button id="btn-title-rig" class="glass px-5 py-3.5 rounded-2xl font-semibold text-sm text-amber-200 hover:text-white cursor-pointer">
+          🦴 3D Rig Inspector
+        </button>
+      </div>
+
+      <div class="mt-5 text-[11px] text-slate-400 flex flex-wrap justify-center gap-x-4 gap-y-1">
+        <span><b>WASD/Arrows</b> Move</span>
+        <span><b>Mouse Drag / Q / E</b> Camera</span>
+        <span><b>Left Click / F</b> Attack</span>
+        <span><b>SPACE</b> Shockwave</span>
+        <span><b>V</b> 1st/3rd Person</span>
+        <span><b>E</b> Talk NPC</span>
+        <span><b>I</b> Inventory</span>
+        <span><b>K</b> Skills</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN HUD -->
+  <div id="hud" class="fixed inset-0 pointer-events-none z-20 hidden">
+    <!-- Top Left: Player Stats -->
+    <div class="absolute top-3 left-3 pointer-events-auto glass rounded-2xl p-3 w-64 sm:w-72">
+      <div class="flex items-center justify-between mb-1.5">
+        <div>
+          <span class="font-bold text-sm text-white" id="hud-name">Deos</span>
+          <span class="text-[11px] ml-1.5 px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300 font-semibold" id="hud-class">ICT Scholar</span>
+        </div>
+        <span class="text-xs font-extrabold text-amber-300" id="hud-level">LVL 1 / 100</span>
+      </div>
+      <!-- HP Bar -->
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[10px] font-semibold text-slate-300 mb-0.5">
+          <span>HP</span><span id="hud-hp-text">130 / 130</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-150" style="width:100%"></div>
+        </div>
+      </div>
+      <!-- XP Bar -->
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[10px] font-semibold text-slate-300 mb-0.5">
+          <span>XP</span><span id="hud-xp-text">0 / 100</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-150" style="width:0%"></div>
+        </div>
+      </div>
+      <!-- Shockwave Bar -->
+      <div>
+        <div class="flex justify-between text-[10px] font-semibold text-sky-300 mb-0.5">
+          <span>SHOCKWAVE [SPACE]</span><span id="hud-sw-text">READY</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-sw-bar" class="h-full bg-gradient-to-r from-cyan-400 to-amber-300 transition-all duration-100" style="width:100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Center: Score / Wave / Endless Badge -->
+    <div class="absolute top-3 left-1/2 -translate-x-1/2 pointer-events-auto glass rounded-2xl px-4 py-2 text-center hidden sm:block">
+      <div class="flex items-center gap-4 text-xs">
+        <div>
+          <span class="text-slate-400 text-[10px] uppercase block">Score</span>
+          <span id="hud-score" class="font-extrabold text-amber-300 text-sm">0</span>
+        </div>
+        <div class="h-6 w-px bg-slate-700"></div>
+        <div>
+          <span class="text-slate-400 text-[10px] uppercase block">Best (Saved)</span>
+          <span id="hud-best" class="font-extrabold text-sky-300 text-sm">0</span>
+        </div>
+        <div class="h-6 w-px bg-slate-700"></div>
+        <div>
+          <span class="text-slate-400 text-[10px] uppercase block">Mode</span>
+          <span id="hud-mode" class="font-extrabold text-emerald-300 text-sm">Story Wave 1</span>
+        </div>
+        <div class="h-6 w-px bg-slate-700"></div>
+        <div>
+          <span class="text-slate-400 text-[10px] uppercase block">Foes Left</span>
+          <span id="hud-foes" class="font-extrabold text-rose-400 text-sm">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Right: Mini-map -->
+    <div class="absolute top-3 right-3 pointer-events-auto flex flex-col items-end gap-2">
+      <canvas id="minimap-canvas" width="128" height="128" class="shadow-xl"></canvas>
+      <div class="glass rounded-xl px-2.5 py-1 text-[10px] text-slate-300 flex gap-2">
+        <span class="text-sky-300">● Deos</span>
+        <span class="text-rose-400">● Foe</span>
+        <span class="text-amber-300">● Boss</span>
+        <span class="text-emerald-300">● NPC</span>
+      </div>
+    </div>
+
+    <!-- Boss Health Bar (visible when boss is alive) -->
+    <div id="boss-hud" class="absolute bottom-20 left-1/2 -translate-x-1/2 w-[92%] max-w-xl glass-gold rounded-2xl p-2.5 hidden">
+      <div class="flex justify-between items-center text-xs font-bold mb-1">
+        <span class="text-amber-300 font-title tracking-wider" id="boss-name">LORD HUBRIS (Boss)</span>
+        <span class="text-rose-300" id="boss-hp-text">500 / 500</span>
+      </div>
+      <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-amber-500/40">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-400 transition-all duration-100" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- NPC Interaction Prompt -->
+    <div id="npc-prompt" class="absolute bottom-36 left-1/2 -translate-x-1/2 glass rounded-full px-4 py-1.5 text-xs font-bold text-emerald-300 border border-emerald-400/50 hidden">
+      Press <span class="px-1.5 py-0.5 bg-emerald-500/30 rounded text-white">E</span> to talk to <span id="npc-prompt-name">NPC</span>
+    </div>
+
+    <!-- Bottom Quick Action Bar -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-auto flex flex-wrap items-center justify-center gap-2 max-w-[96vw]">
+      <button id="btn-atk" class="btn-danger px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">⚔️ Attack [F]</button>
+      <button id="btn-sw" class="btn-cyber px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">💥 Shockwave [SPACE]</button>
+      <button id="btn-cam" class="glass px-3 py-2 rounded-xl text-xs font-semibold text-sky-200 cursor-pointer">🎥 3rd View [V]</button>
+      <button id="btn-inv" class="glass px-3 py-2 rounded-xl text-xs font-semibold text-amber-200 cursor-pointer">🎒 Bag [I]</button>
+      <button id="btn-skill" class="glass px-3 py-2 rounded-xl text-xs font-semibold text-emerald-200 cursor-pointer">🌳 Skills [K]</button>
+      <button id="btn-quest" class="glass px-3 py-2 rounded-xl text-xs font-semibold text-purple-200 cursor-pointer">📜 Story/Quests [Q]</button>
+      <button id="btn-rig" class="glass px-3 py-2 rounded-xl text-xs font-semibold text-cyan-200 cursor-pointer">🦴 Rig Info</button>
+      <button id="btn-audio" class="glass px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 cursor-pointer">🔊 Audio</button>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 glass rounded-xl px-4 py-2 text-xs font-bold text-amber-200 border border-amber-400/40 opacity-0 transition-opacity duration-300 pointer-events-none z-40"></div>
+  </div>
+
+  <!-- MODAL: BOSS DEFEATED (Click outside to continue Endless Mode non-stop!) -->
+  <div id="boss-defeat-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 hidden cursor-pointer">
+    <div class="glass-gold rounded-3xl max-w-md w-full p-6 text-center cursor-default" id="boss-defeat-card">
+      <div class="text-4xl mb-2">👑</div>
+      <h2 class="font-title text-2xl sm:text-3xl font-extrabold text-amber-300 mb-1">BOSS DEFEATED!</h2>
+      <p class="text-slate-200 text-sm mb-3" id="bd-subtitle">Lord Hubris has fallen! Humility triumphs over Pride.</p>
+      <div class="grid grid-cols-2 gap-2 text-xs mb-5 bg-slate-900/70 rounded-xl p-3">
+        <div><span class="text-slate-400 block">Current Score</span><b id="bd-score" class="text-amber-300 text-base">0</b></div>
+        <div><span class="text-slate-400 block">Best Saved</span><b id="bd-best" class="text-sky-300 text-base">0</b></div>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="btn-endless" class="btn-danger px-5 py-3 rounded-xl font-extrabold text-sm cursor-pointer">
+          ♾️ Endless Mode (Non-Stop)
+        </button>
+        <button id="btn-next-level" class="btn-gold px-5 py-3 rounded-xl font-extrabold text-sm cursor-pointer">
+          ⬆ Next Level
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-4">
+        Tip: Click anywhere <b>outside this box</b> to jump straight into non-stop Endless Mode!
+      </p>
+    </div>
+  </div>
+
+  <!-- MODAL: VICTORY (LEVEL 100 CLEARED) / GAME OVER -->
+  <div id="end-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 hidden">
+    <div class="glass-gold rounded-3xl max-w-md w-full p-6 text-center">
+      <div id="end-icon" class="text-5xl mb-2">🏆</div>
+      <h2 id="end-title" class="font-title text-3xl font-extrabold text-amber-300 mb-2">VICTORY!</h2>
+      <p id="end-desc" class="text-slate-200 text-sm mb-4">You conquered Level 100 and proved that Humility & Passion lead to mastery.</p>
+      <div class="grid grid-cols-3 gap-2 text-xs mb-5 bg-slate-900/80 rounded-xl p-3">
+        <div><span class="text-slate-400 block">Score</span><b id="end-score" class="text-amber-300">0</b></div>
+        <div><span class="text-slate-400 block">Best Ever</span><b id="end-best" class="text-sky-300">0</b></div>
+        <div><span class="text-slate-400 block">Best Lv</span><b id="end-best-lv" class="text-emerald-300">1</b></div>
+      </div>
+      <p class="text-[11px] text-emerald-300 mb-4">Your saved High Scores are permanently stored locally and never deleted.</p>
+      <button id="btn-new-game" class="btn-gold px-6 py-3 rounded-xl font-extrabold text-sm cursor-pointer w-full">
+        🔄 Start New Game
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: INVENTORY / SKILLS / QUESTS / STORY -->
+  <div id="menu-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 hidden">
+    <div class="glass rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-700/70">
+        <div class="flex gap-2 flex-wrap">
+          <button data-tab="inventory" class="menu-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500/30 text-sky-200 cursor-pointer">🎒 Inventory</button>
+          <button data-tab="skills" class="menu-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 cursor-pointer">🌳 Skill Tree</button>
+          <button data-tab="quests" class="menu-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 cursor-pointer">📜 Quests</button>
+          <button data-tab="story" class="menu-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 cursor-pointer">📖 Chapter 64 Story</button>
+        </div>
+        <button id="btn-close-menu" class="text-slate-400 hover:text-white text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+      <div id="menu-content" class="p-5 overflow-y-auto custom-scroll text-sm text-slate-200 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: 3D CHARACTER RIG INSPECTOR (All 7+1 anatomical systems) -->
+  <div id="rig-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 hidden">
+    <div class="glass rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-700/70">
+        <h3 class="font-title text-lg font-bold text-cyan-300">🦴 3D Skeletal Rig Inspector (Deos & Lord Hubris)</h3>
+        <button id="btn-close-rig" class="text-slate-400 hover:text-white text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-3 text-xs sm:text-sm">
+        <p class="text-slate-300">Both <b>Deos</b> (protagonist) and <b>Lord Hubris</b> (antagonist) are built as hierarchical articulated 3D skeletal rigs with real-time animation blending (breathing idle, walk swing, attack combo, shockwave pose, and hit recoil).</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">0. Head, Cranium & Facial Rig</b>
+            <p class="text-slate-300 text-xs mt-1">(Head, Jaw, LeftEye, RightEye): May hiwalay na Jaw bone, 52 facial blendshapes para sa lip-sync/emosyon, at Subsurface Scattering (SSS) glow sa ilong at tenga para tumagos ang ilaw sa balat.</p>
+          </div>
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">1. Neck & Clavicles</b>
+            <p class="text-slate-300 text-xs mt-1">(Neck, LeftShoulder, RightShoulder): Gumagamit ng Clavicle Auto-Lift para umaangat ang balikat kapag itinaas ang braso.</p>
+          </div>
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">2. Thorax, Ribcage & Abdomen</b>
+            <p class="text-slate-300 text-xs mt-1">(Chest, UpperChest, Spine): Hati ang bend at twist sa tatlong spine segments para natural ang paghinga (breathing idle) at pag-lean.</p>
+          </div>
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">3. Pelvis / Hips (Root Bone)</b>
+            <p class="text-slate-300 text-xs mt-1">(Hips): Ang pinaka-root bone ng Humanoid Avatar kung saan nakakabit ang Center of Mass at Root Motion.</p>
+          </div>
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">4. Arms + Twist Bones</b>
+            <p class="text-slate-300 text-xs mt-1">(UpperArm, LowerArm + UpperArmTwist, ForearmTwist): Ito ang sikreto kaya hindi nagmumukhang "candy wrapper" ang braso kapag umiikot ang pulso.</p>
+          </div>
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">5. Hands & 15 Phalanges</b>
+            <p class="text-slate-300 text-xs mt-1">(Hand + 3 bones bawat daliri): Mahalaga sa realistic weapon grip, door interaction, at VR hand tracking.</p>
+          </div>
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">6. Thighs, Knees & Shins</b>
+            <p class="text-slate-300 text-xs mt-1">(UpperLeg, LowerLeg + Knee Pole Vectors): May hinge joint limits sa ragdoll physics para hindi bumaliktad ang tuhod.</p>
+          </div>
+          <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-3">
+            <b class="text-sky-300">7. Ankles, Feet & Toes</b>
+            <p class="text-slate-300 text-xs mt-1">(Foot, Toes): Gumagamit ng Foot IK Ground Raycast para lumapat ang paa sa hagdan o lubak-lubak na lupa at mag-trigger ng surface-specific footsteps SFX.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NPC DIALOGUE -->
+  <div id="npc-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 hidden">
+    <div class="glass rounded-3xl max-w-lg w-full p-6">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="npc-modal-name" class="font-title text-xl font-bold text-emerald-300">Prof. Camedilo</h3>
+        <button id="btn-close-npc" class="text-slate-400 hover:text-white text-xl font-bold cursor-pointer">&times;</button>
+      </div>
+      <p id="npc-modal-text" class="text-slate-200 text-sm mb-4 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-npc-accept" class="btn-gold px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">Accept / Complete</button>
+        <button id="btn-npc-ok" class="glass px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ==================== STORY DATA ====================
+    const FULL_STORY_HTML = `
+      <div class="space-y-3 text-slate-200 leading-relaxed">
+        <div class="border-b border-slate-700 pb-2">
+          <div class="text-xs text-amber-300 font-bold uppercase tracking-wider">April 22, 2017 • Chapter 64</div>
+          <h3 class="font-title text-2xl font-extrabold text-white">Passion</h3>
+          <div class="text-xs text-sky-300">by Silva Wolfran Beatitude</div>
+        </div>
+        <p>Once upon a time there is a man named Deos, then this man since in preschool, grade school and up to junior highschool, he almost graduated and of all his achievement. He stood up himself in highest degree of academics. With this he become an awardee in deportment and in honor for progress. To finally he have those medal. His own course he wanted to become an ICT for Informative Communication Technology.</p>
+        <p>Only if he passed that in senior highschool but that thing of his self worth and in studies. He don't need anything for his passion - just to get on what he had taken ICT after finishing senior high school. The Next he don't wanna concentrate for his studies. He know its easy but the thing is hard. Because his so much pride. He didn't know how worth is his passion does. He want to focus on his studies before it's too late to fail on the final one.</p>
+        <p>What he do is he fail ICT in Senior Highschool he didn't pass ICT and not match in becoming adore to honor him the most. Logically if only he pass and have award again. That's the time his passion on ICT. Can be the lesson that passed and not to fail in breaking the future. The next he did in repenting on senior highschool on Camedilo place where he finished preschool, grade school up to highschool. In senior highschool he already passed. Because he didn't even focus pride. But with humble is the one and only satisfactory that Deos should be an awardee in Grade 11 and 12. His passion didn't broke for 2nd to the last time. He knew limitation for the right thing. So that's why his wise passion is he finished also the job in ICT for 2 days. Then its the story of coincidence which passion. That's the end of story.</p>
+        <div class="bg-amber-500/10 border border-amber-400/40 rounded-xl p-3 mt-3">
+          <div class="font-bold text-amber-300 text-xs uppercase mb-1">Moral Lesson</div>
+          <p class="text-xs sm:text-sm text-amber-100">Even if you passed or win that event, whatever school, varsity etc. And even in fantastical place. The only way to passed the hard quality. Is to say the reflection of humble. If we choose pride, those immature thoughts and experience could break the future. If we focus to it. And without limits. But if we do to mature. As well as achievement or reward of awardee. Those standards is the one and safest way. Your passion if studies focus. Next scenario you don't break the future all focus humble for maturity and know limitations to have worth coincidence in progression. Then avoid impatient for pride and be patient for humble to commit successful life.</p>
+        </div>
+      </div>
+    `;
+
+    // ==================== PERSISTENT LOCAL STORAGE HIGH SCORES ====================
+    const STORAGE_KEY = 'passion_deos_camedilo_hs_v1';
+    function loadHighScores() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { bestScore: 0, bestLevel: 1, bossesSlain: 0 };
+    }
+    function saveHighScores() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(highScores));
+      } catch (e) {}
+    }
+    let highScores = loadHighScores();
+    function updateHighScoreDisplays() {
+      document.getElementById('ts-best-score').textContent = highScores.bestScore.toLocaleString();
+      document.getElementById('ts-best-level').textContent = highScores.bestLevel;
+      document.getElementById('ts-best-bosses').textContent = highScores.bossesSlain;
+      const hb = document.getElementById('hud-best');
+      if (hb) hb.textContent = highScores.bestScore.toLocaleString();
+    }
+
+    // ==================== AUDIO ENGINE (Web Audio API + Web Speech AI Voices) ====================
+    const AudioSys = {
+      ctx: null,
+      muted: false,
+      musicTimer: null,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      tone(freq, dur, type = 'sine', vol = 0.08, slide = 0) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), this.ctx.currentTime + dur);
+          g.gain.setValueAtTime(vol, this.ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          o.connect(g); g.connect(this.ctx.destination);
+          o.start(); o.stop(this.ctx.currentTime + dur);
+        } catch (e) {}
+      },
+      slash() { this.tone(360, 0.12, 'sawtooth', 0.09, -240); },
+      hit() { this.tone(140, 0.09, 'square', 0.07, -70); },
+      step() { this.tone(95 + Math.random() * 25, 0.04, 'triangle', 0.025, -40); },
+      shockwave() {
+        if (this.muted || !this.ctx) return;
+        this.tone(130, 0.55, 'sawtooth', 0.18, -95);
+        this.tone(65, 0.7, 'sine', 0.25, -35);
+      },
+      levelUp() {
+        this.tone(523.25, 0.15, 'triangle', 0.1);
+        setTimeout(() => this.tone(659.25, 0.15, 'triangle', 0.1), 100);
+        setTimeout(() => this.tone(783.99, 0.25, 'triangle', 0.12), 200);
+        setTimeout(() => this.tone(1046.5, 0.35, 'triangle', 0.12), 320);
+      },
+      click() { this.tone(620, 0.05, 'sine', 0.05); },
+      startMusic() {
+        if (this.musicTimer) return;
+        const notes = [196, 220, 261.63, 293.66, 329.63, 261.63, 246.94, 196];
+        let idx = 0;
+        this.musicTimer = setInterval(() => {
+          if (this.muted || !gameStarted) return;
+          this.tone(notes[idx % notes.length], 0.45, 'triangle', 0.018);
+          if (idx % 4 === 0) this.tone(notes[idx % notes.length] / 2, 0.9, 'sine', 0.022);
+          idx++;
+        }, 650);
+      },
+      speak(text, isVillain = false) {
+        if (this.muted || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.pitch = isVillain ? 0.38 : 1.02; // Deep Dr. Doom style for antagonist
+          u.rate = isVillain ? 0.85 : 1.0;
+          u.volume = 0.8;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+    };
+
+    // ==================== GAME STATE ====================
+    const CLASSES = {
+      scholar: { name: 'ICT Scholar', hp: 130, atk: 34, def: 8, spd: 1.0, swDmg: 165, color: 0x38bdf8 },
+      tactician: { name: 'Humble Tactician', hp: 190, atk: 24, def: 16, spd: 0.95, swDmg: 130, color: 0xfbbf24 },
+      artisan: { name: 'Cyber Artisan', hp: 145, atk: 28, def: 10, spd: 1.25, swDmg: 145, color: 0x34d399 }
+    };
+    let selectedClass = 'scholar';
+    let gameStarted = false;
+    let gamePaused = false;
+    let endlessMode = false;
+    let firstPerson = false;
+    let score = 0;
+    let wave = 1;
+    let bossesDefeatedTotal = 0;
+
+    const player = {
+      hp: 130, maxHp: 130, atk: 34, def: 8, spd: 1.0,
+      level: 1, xp: 0, xpNext: 100, skillPoints: 0, gold: 50,
+      x: 0, z: 14, rotY: Math.PI,
+      swCooldown: 0, swMaxCooldown: 3.5, swRadius: 15, swDmg: 165,
+      atkCooldown: 0, atkAnim: 0, swAnim: 0, hitFlash: 0,
+      walkCycle: 0, isMoving: false, stepTimer: 0,
+      inventory: [
+        { id: 'medal', name: 'Deportment Medal', type: 'equip', slot: 'accessory', atk: 5, def: 3, hp: 15, equipped: true },
+        { id: 'blade', name: 'ICT Keyboard Blade', type: 'equip', slot: 'weapon', atk: 12, def: 0, hp: 0, equipped: true },
+        { id: 'scroll', name: 'Humility Scroll', type: 'equip', slot: 'relic', atk: 4, def: 6, hp: 25, equipped: false },
+        { id: 'badge', name: 'Honor Badge (Gr.11-12)', type: 'equip', slot: 'badge', atk: 8, def: 5, hp: 30, equipped: false },
+        { id: 'potion', name: 'Focus Elixir (+60 HP)', type: 'potion', count: 3 }
+      ],
+      skills: [
+        { id: 'shield', name: 'Humility Shield', desc: '+4 DEF per rank', rank: 0, max: 5 },
+        { id: 'surge', name: 'ICT Surge', desc: '+8 ATK per rank', rank: 0, max: 5 },
+        { id: 'swrad', name: 'Shockwave Radius', desc: '+3 Range & +35 DMG per rank', rank: 0, max: 5 },
+        { id: 'regen', name: 'Rapid Recovery', desc: '-0.35s Shockwave CD & +20 HP/rank', rank: 0, max: 5 }
+      ]
+    };
+
+    const quests = [
+      { id: 'q_main1', type: 'Main', title: 'Overcome Pride', desc: 'Defeat 3 Pride Phantoms in the courtyard.', target: 3, progress: 0, done: false, rewardXp: 80, rewardGold: 40 },
+      { id: 'q_main2', type: 'Main', title: 'Defeat Lord Hubris', desc: 'Vanquish the armored antagonist using combo attacks & SPACE Shockwave.', target: 1, progress: 0, done: false, rewardXp: 180, rewardGold: 100 },
+      { id: 'q_side1', type: 'Side', title: 'Speak with Prof. Camedilo', desc: 'Approach the glowing mentor near the ICT Lab and press E.', target: 1, progress: 0, done: false, rewardXp: 60, rewardGold: 30 },
+      { id: 'q_side2', type: 'Side', title: 'Two-Day ICT Mastery', desc: 'Reach Level 5 in Camedilo Academy.', target: 5, progress: 1, done: false, rewardXp: 120, rewardGold: 60 }
+    ];
+
+    // ==================== THREE.JS SCENE SETUP ====================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x071122);
+    scene.fog = new THREE.FogExp2(0x071122, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x1e293b, 0.75);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
+    dirLight.position.set(28, 45, 22);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 120;
+    const d = 42;
+    dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const ictGlowLight = new THREE.PointLight(0x38bdf8, 2.2, 45);
+    ictGlowLight.position.set(0, 8, -28);
+    scene.add(ictGlowLight);
+
+    // Ground & Courtyard Grid
+    const ARENA_HALF = 38;
+    const groundGeo = new THREE.PlaneGeometry(ARENA_HALF * 2.2, ARENA_HALF * 2.2);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.78, metalness: 0.18 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const gridHelper = new THREE.GridHelper(ARENA_HALF * 2, 32, 0x38bdf8, 0x1e3a5f);
+    gridHelper.position.y = 0.03;
+    scene.add(gridHelper);
+
+    // Camedilo Academy ICT Lab Building (North Landmark)
+    function buildEnvironment() {
+      const lab = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 })
+      );
+      base.position.set(0, 5, -31);
+      base.castShadow = true; base.receiveShadow = true;
+      lab.add(base);
+
+      // Glowing ICT Windows
+      const winMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 1.6 });
+      for (let i = -2; i <= 2; i++) {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.6, 0.3), winMat);
+        w.position.set(i * 4, 5.5, -25.85);
+        lab.add(w);
+      }
+      // Roof Sign Bar
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(24, 1.2, 12),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.4 })
+      );
+      roof.position.set(0, 10.6, -31);
+      lab.add(roof);
+      scene.add(lab);
+
+      // Grand Hall Pillars
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.25 });
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x92400e, emissiveIntensity: 0.35 });
+      const pillarCoords = [[-22, -20], [22, -20], [-22, 0], [22, 0], [-22, 20], [22, 20]];
+      pillarCoords.forEach(([px, pz]) => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 9, 12), pillarMat);
+        p.position.set(px, 4.5, pz); p.castShadow = true; p.receiveShadow = true;
+        scene.add(p);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, 0.7, 12), capMat);
+        cap.position.set(px, 9.2, pz);
+        scene.add(cap);
+      });
+
+      // Stylized Trees around Courtyard Perimeter
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.7 });
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const r = 32 + (i % 2) * 3;
+        const tx = Math.cos(ang) * r;
+        const tz = Math.sin(ang) * r;
+        if (tz < -20 && Math.abs(tx) < 14) continue;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3.2, 8), trunkMat);
+        trunk.position.set(tx, 1.6, tz); trunk.castShadow = true;
+        scene.add(trunk);
+        const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 1), leafMat);
+        foliage.position.set(tx, 4.6, tz); foliage.castShadow = true;
+        scene.add(foliage);
+      }
+    }
+    buildEnvironment();
+
+    // Floating Data Particles
+    const dataPartCount = 160;
+    const dataPos = new Float32Array(dataPartCount * 3);
+    for (let i = 0; i < dataPartCount; i++) {
+      dataPos[i * 3] = (Math.random() - 0.5) * 70;
+      dataPos[i * 3 + 1] = 1 + Math.random() * 16;
+      dataPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+    }
+    const dataGeo = new THREE.BufferGeometry();
+    dataGeo.setAttribute('position', new THREE.BufferAttribute(dataPos, 3));
+    const dataMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.25, transparent: true, opacity: 0.7 });
+    const dataParticles = new THREE.Points(dataGeo, dataMat);
+    scene.add(dataParticles);
+
+    // ==================== ARTICULATED 3D HUMANOID RIG BUILDER ====================
+    function createHumanoidRig(opts) {
+      const { primaryColor, accentColor, scale = 1, isBoss = false, hasCape = false } = opts;
+      const root = new THREE.Group(); // Pelvis / Hips root motion
+      const matBody = new THREE.MeshStandardMaterial({ color: primaryColor, roughness: 0.35, metalness: isBoss ? 0.78 : 0.25 });
+      const matAccent = new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: isBoss ? 0.45 : 0.25, roughness: 0.25, metalness: 0.6 });
+      const matSkin = new THREE.MeshStandardMaterial({ color: isBoss ? 0x1e293b : 0xe0ac69, emissive: isBoss ? 0x052e16 : 0x451a03, emissiveIntensity: 0.12, roughness: 0.5 });
+
+      const hips = new THREE.Group();
+      hips.position.y = 1.0 * scale;
+      root.add(hips);
+
+      const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.56 * scale, 0.26 * scale, 0.32 * scale), matAccent);
+      pelvis.castShadow = true;
+      hips.add(pelvis);
+
+      // Thorax / 3-Segment Spine
+      const spine = new THREE.Group();
+      spine.position.y = 0.15 * scale;
+      hips.add(spine);
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.68 * scale, 0.64 * scale, 0.36 * scale), matBody);
+      chest.position.y = 0.34 * scale;
+      chest.castShadow = true;
+      spine.add(chest);
+
+      // Neck & Head + Facial Rig (Eyes + Jaw)
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 0.72 * scale;
+      spine.add(headGroup);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4 * scale, 0.42 * scale, 0.38 * scale), isBoss ? matBody : matSkin);
+      head.position.y = 0.22 * scale;
+      head.castShadow = true;
+      headGroup.add(head);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: isBoss ? 0x22c55e : 0x38bdf8 });
+      const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.08 * scale, 0.05 * scale, 0.05 * scale), eyeMat);
+      leftEye.position.set(-0.09 * scale, 0.25 * scale, 0.19 * scale);
+      const rightEye = leftEye.clone();
+      rightEye.position.x = 0.09 * scale;
+      headGroup.add(leftEye, rightEye);
+
+      if (isBoss) {
+        // Dr. Doom inspired hood & crown trim
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.48 * scale, 0.48 * scale, 0.46 * scale), new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.7 }));
+        hood.position.y = 0.25 * scale;
+        hood.position.z = -0.04 * scale;
+        headGroup.add(hood);
+      }
+
+      if (hasCape) {
+        const cape = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75 * scale, 1.25 * scale, 0.06 * scale),
+          new THREE.MeshStandardMaterial({ color: isBoss ? 0x14532d : 0x0284c7, side: THREE.DoubleSide, roughness: 0.7 })
+        );
+        cape.position.set(0, 0.05 * scale, -0.24 * scale);
+        cape.rotation.x = 0.12;
+        spine.add(cape);
+      }
+
+      // Arms + Shoulder Clavicles
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-0.46 * scale, 0.58 * scale, 0);
+      spine.add(leftArm);
+      const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22 * scale, 0.68 * scale, 0.22 * scale), matBody);
+      lArmMesh.position.y = -0.3 * scale; lArmMesh.castShadow = true;
+      leftArm.add(lArmMesh);
+
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.46 * scale, 0.58 * scale, 0);
+      spine.add(rightArm);
+      const rArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22 * scale, 0.68 * scale, 0.22 * scale), matBody);
+      rArmMesh.position.y = -0.3 * scale; rArmMesh.castShadow = true;
+      rightArm.add(rArmMesh);
+
+      // Weapon on Right Hand
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08 * scale, (isBoss ? 1.5 : 1.15) * scale, 0.16 * scale),
+        matAccent
+      );
+      blade.position.set(0, -0.78 * scale, 0.35 * scale);
+      blade.rotation.x = Math.PI / 2.6;
+      rightArm.add(blade);
+
+      // Legs (Upper + Lower simplified articulated pivot)
+      const leftLeg = new THREE.Group();
+      leftLeg.position.set(-0.18 * scale, -0.1 * scale, 0);
+      hips.add(leftLeg);
+      const lLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.23 * scale, 0.85 * scale, 0.24 * scale), matBody);
+      lLegMesh.position.y = -0.44 * scale; lLegMesh.castShadow = true;
+      leftLeg.add(lLegMesh);
+
+      const rightLeg = new THREE.Group();
+      rightLeg.position.set(0.18 * scale, -0.1 * scale, 0);
+      hips.add(rightLeg);
+      const rLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.23 * scale, 0.85 * scale, 0.24 * scale), matBody);
+      rLegMesh.position.y = -0.44 * scale; rLegMesh.castShadow = true;
+      rightLeg.add(rLegMesh);
+
+      return { root, hips, spine, headGroup, leftArm, rightArm, leftLeg, rightLeg, matBody };
+    }
+
+    // Player Rig (Deos)
+    const deosRig = createHumanoidRig({ primaryColor: 0x0ea5e9, accentColor: 0xfbbf24, scale: 1.0, hasCape: true });
+    deosRig.root.position.set(player.x, 0, player.z);
+    scene.add(deosRig.root);
+
+    // NPCs in the Campus
+    const npcs = [
+      { name: 'Prof. Camedilo', x: -8, z: -18, color: 0x10b981, questId: 'q_side1', text: 'Welcome back to Camedilo Academy, Deos! Remember: pride breaks the future, while humility builds lasting mastery. Press SPACE to unleash your ICT Shockwave against Pride!' },
+      { name: 'Humble Mentor', x: 9, z: -18, color: 0xfbbf24, questId: 'q_main1', text: 'In Grades 11 & 12, your patience turned failure into awards. Clear the Pride Phantoms and finish your 2-day ICT mission with focus.' },
+      { name: 'ICT Classmate', x: 0, z: -12, color: 0x818cf8, questId: 'q_side2', text: 'Lord Hubris is invading the courtyard! Equip your medals in the Bag [I] and upgrade your Skill Tree [K] whenever you level up.' }
+    ];
+    npcs.forEach(n => {
+      const rig = createHumanoidRig({ primaryColor: n.color, accentColor: 0xffffff, scale: 0.95 });
+      rig.root.position.set(n.x, 0, n.z);
+      scene.add(rig.root);
+      const marker = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+      );
+      marker.position.set(n.x, 3.0, n.z);
+      scene.add(marker);
+      n.rig = rig; n.marker = marker;
+    });
+
+    // ==================== ENEMIES, BOSSES & SHOCKWAVE VFX ====================
+    let enemies = [];
+    let shockwaves = [];
+    let burstParticles = [];
+
+    function spawnBurst(x, y, z, color, count = 14) {
+      const mat = new THREE.MeshBasicMaterial({ color });
+      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        scene.add(m);
+        burstParticles.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 10,
+          vy: 2 + Math.random() * 6,
+          vz: (Math.random() - 0.5) * 10,
+          life: 0.55 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function spawnEnemy(isBoss = false) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 16 + Math.random() * 14;
+      const x = Math.max(-ARENA_HALF + 3, Math.min(ARENA_HALF - 3, player.x + Math.cos(ang) * dist));
+      const z = Math.max(-ARENA_HALF + 3, Math.min(ARENA_HALF - 3, player.z + Math.sin(ang) * dist));
+
+      const scaleFactor = 1 + (wave - 1) * (endlessMode ? 0.42 : 0.28);
+      const hp = Math.round((isBoss ? 480 : 95) * scaleFactor);
+      const atk = Math.round((isBoss ? 26 : 11) * (1 + (wave - 1) * 0.12));
+      const rig = createHumanoidRig({
+        primaryColor: isBoss ? 0x166534 : 0x7f1d1d,
+        accentColor: isBoss ? 0x22c55e : 0xf43f5e,
+        scale: isBoss ? 1.55 : 0.92,
+        isBoss,
+        hasCape: isBoss
+      });
+      rig.root.position.set(x, 0, z);
+      scene.add(rig.root);
+
+      enemies.push({
+        rig, isBoss,
+        name: isBoss ? `LORD HUBRIS Lv.${wave}` : 'Pride Phantom',
+        x, z, hp, maxHp: hp, atk,
+        spd: isBoss ? 3.2 : 3.9 + Math.random() * 1.1,
+        atkCd: 0, walkCycle: Math.random() * 6, hitFlash: 0
+      });
+    }
+
+    function spawnWave() {
+      const normalCount = Math.min(28, 3 + wave * (endlessMode ? 2 : 1));
+      const bossCount = endlessMode ? Math.min(4, 1 + Math.floor((wave - 1) / 3)) : 1;
+      for (let i = 0; i < normalCount; i++) spawnEnemy(false);
+      for (let i = 0; i < bossCount; i++) spawnEnemy(true);
+      showToast(`${endlessMode ? 'ENDLESS ' : ''}WAVE ${wave} — ${normalCount} Foes & ${bossCount} Boss${bossCount > 1 ? 'es' : ''}!`);
+      AudioSys.speak(wave === 1 ? 'Foolish Deos! Pride will crush you!' : `Wave ${wave}. Bow before Lord Hubris!`, true);
+    }
+
+    function showDamageNumber(worldX, worldY, worldZ, text, color = '#fbbf24', size = '18px') {
+      const v = new THREE.Vector3(worldX, worldY, worldZ);
+      v.project(camera);
+      const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      if (v.z > 1) return;
+      const el = document.createElement('div');
+      el.className = 'dmg-float';
+      el.textContent = text;
+      el.style.left = `${sx}px`;
+      el.style.top = `${sy}px`;
+      el.style.color = color;
+      el.style.fontSize = size;
+      document.getElementById('damage-layer').appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => { t.style.opacity = '0'; }, 2600);
+    }
+
+    // ==================== COMBAT ACTIONS ====================
+    function triggerAttack() {
+      if (!gameStarted || gamePaused || player.atkCooldown > 0) return;
+      player.atkCooldown = 0.34;
+      player.atkAnim = 0.32;
+      AudioSys.slash();
+      let hitAny = false;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dx = e.x - player.x;
+        const dz = e.z - player.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= (e.isBoss ? 5.6 : 4.5)) {
+          const dmg = Math.round(player.atk * (0.9 + Math.random() * 0.3));
+          damageEnemy(i, dmg, '#38bdf8', '18px');
+          // Knockback
+          if (dist > 0.01) {
+            e.x += (dx / dist) * 1.4;
+            e.z += (dz / dist) * 1.4;
+          }
+          hitAny = true;
+        }
+      }
+      if (hitAny) AudioSys.hit();
+    }
+
+    function triggerShockwave() {
+      if (!gameStarted || gamePaused || player.swCooldown > 0) return;
+      player.swCooldown = player.swMaxCooldown;
+      player.swAnim = 0.45;
+      AudioSys.shockwave();
+
+      const ringGeo = new THREE.RingGeometry(0.6, 1.5, 48);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(player.x, 0.25, player.z);
+      scene.add(ring);
+      shockwaves.push({ mesh: ring, radius: 1, maxRadius: player.swRadius, life: 0.55 });
+
+      let hitCount = 0;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dist = Math.hypot(e.x - player.x, e.z - player.z);
+        if (dist <= player.swRadius) {
+          const dmg = Math.round(player.swDmg * (1 + player.level * 0.08));
+          damageEnemy(i, dmg, '#fbbf24', '26px');
+          const nx = dist > 0.01 ? (e.x - player.x) / dist : 1;
+          const nz = dist > 0.01 ? (e.z - player.z) / dist : 0;
+          e.x += nx * 4.5;
+          e.z += nz * 4.5;
+          hitCount++;
+        }
+      }
+      showToast(hitCount > 0 ? `💥 SHOCKWAVE hit ${hitCount} foes!` : '💥 SHOCKWAVE unleashed!');
+    }
+
+    function damageEnemy(idx, dmg, color, size) {
+      const e = enemies[idx];
+      if (!e) return;
+      e.hp -= dmg;
+      e.hitFlash = 0.14;
+      showDamageNumber(e.x, e.isBoss ? 3.5 : 2.3, e.z, `-${dmg}`, color, size);
+      spawnBurst(e.x, 1.4, e.z, e.isBoss ? 0x22c55e : 0xf43f5e, e.isBoss ? 12 : 6);
+
+      if (e.hp <= 0) {
+        const wasBoss = e.isBoss;
+        scene.remove(e.rig.root);
+        enemies.splice(idx, 1);
+
+        const gainScore = wasBoss ? 500 * wave : 100 * wave;
+        const gainXp = wasBoss ? 95 : 32;
+        score += gainScore;
+        player.gold += wasBoss ? 50 : 12;
+        gainPlayerXp(gainXp);
+
+        if (score > highScores.bestScore) {
+          highScores.bestScore = score;
+          saveHighScores();
+        }
+
+        if (!wasBoss) {
+          const q1 = quests.find(q => q.id === 'q_main1');
+          if (q1 && !q1.done) {
+            q1.progress = Math.min(q1.target, q1.progress + 1);
+            if (q1.progress >= q1.target) completeQuest(q1);
+          }
+        } else {
+          bossesDefeatedTotal++;
+          highScores.bossesSlain = Math.max(highScores.bossesSlain, bossesDefeatedTotal);
+          saveHighScores();
+          const q2 = quests.find(q => q.id === 'q_main2');
+          if (q2 && !q2.done) { q2.progress = 1; completeQuest(q2); }
+
+          // Check if Level 100 cleared
+          if (wave >= 100 && enemies.filter(x => x.isBoss).length === 0) {
+            showVictoryModal();
+            return;
+          }
+
+          // Boss Defeat Dialog Box (clicking outside also continues Endless Mode non-stop!)
+          if (enemies.filter(x => x.isBoss).length === 0) {
+            openBossDefeatModal();
+          }
+        }
+        updateHighScoreDisplays();
+      }
+    }
+
+    function gainPlayerXp(amount) {
+      player.xp += amount;
+      while (player.xp >= player.xpNext && player.level < 100) {
+        player.xp -= player.xpNext;
+        player.level++;
+        player.skillPoints++;
+        player.maxHp += 18;
+        player.hp = player.maxHp;
+        player.atk += 4;
+        player.def += 1;
+        player.xpNext = Math.round(player.xpNext * 1.18);
+        if (player.level > highScores.bestLevel) {
+          highScores.bestLevel = player.level;
+          saveHighScores();
+        }
+        AudioSys.levelUp();
+        showToast(`✨ LEVEL UP! Deos is now Level ${player.level} (+1 Skill Pt)`);
+        const qs = quests.find(q => q.id === 'q_side2');
+        if (qs && !qs.done) {
+          qs.progress = Math.min(qs.target, player.level);
+          if (qs.progress >= qs.target) completeQuest(qs);
+        }
+      }
+    }
+
+    function completeQuest(q) {
+      q.done = true;
+      player.gold += q.rewardGold;
+      gainPlayerXp(q.rewardXp);
+      showToast(`📜 Quest Complete: ${q.title} (+${q.rewardXp} XP)`);
+    }
+
+    function recalcPlayerStats() {
+      const cls = CLASSES[selectedClass];
+      let hpBonus = (player.level - 1) * 18;
+      let atkBonus = (player.level - 1) * 4;
+      let defBonus = (player.level - 1) * 1;
+      let swRad = 15, swDmg = cls.swDmg, swCd = 3.5;
+
+      player.inventory.forEach(item => {
+        if (item.type === 'equip' && item.equipped) {
+          hpBonus += item.hp || 0;
+          atkBonus += item.atk || 0;
+          defBonus += item.def || 0;
+        }
+      });
+      player.skills.forEach(s => {
+        if (s.id === 'shield') defBonus += s.rank * 4;
+        if (s.id === 'surge') atkBonus += s.rank * 8;
+        if (s.id === 'swrad') { swRad += s.rank * 3; swDmg += s.rank * 35; }
+        if (s.id === 'regen') { swCd = Math.max(1.2, swCd - s.rank * 0.35); hpBonus += s.rank * 20; }
+      });
+
+      player.maxHp = cls.hp + hpBonus;
+      player.hp = Math.min(player.hp, player.maxHp);
+      player.atk = cls.atk + atkBonus;
+      player.def = cls.def + defBonus;
+      player.spd = cls.spd;
+      player.swRadius = swRad;
+      player.swDmg = swDmg;
+      player.swMaxCooldown = swCd;
+    }
+
+    // ==================== MODALS & MENUS ====================
+    function openBossDefeatModal() {
+      gamePaused = true;
+      document.getElementById('bd-score').textContent = score.toLocaleString();
+      document.getElementById('bd-best').textContent = highScores.bestScore.toLocaleString();
+      document.getElementById('bd-subtitle').textContent = `Boss defeated at Wave ${wave}! Choose Endless Mode (non-stop) or advance to Next Level.`;
+      document.getElementById('boss-defeat-modal').classList.remove('hidden');
+    }
+    function continueEndless() {
+      endlessMode = true;
+      document.getElementById('boss-defeat-modal').classList.add('hidden');
+      gamePaused = false;
+      wave = Math.min(100, wave + 1);
+      spawnWave();
+    }
+    function continueNextLevel() {
+      document.getElementById('boss-defeat-modal').classList.add('hidden');
+      gamePaused = false;
+      wave = Math.min(100, wave + 1);
+      player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.35));
+      spawnWave();
+    }
+    // Clicking outside the Boss Defeated dialog box continues Endless Mode non-stop!
+    document.getElementById('boss-defeat-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'boss-defeat-modal') {
+        AudioSys.click();
+        continueEndless();
+      }
+    });
+    document.getElementById('btn-endless').addEventListener('click', () => { AudioSys.click(); continueEndless(); });
+    document.getElementById('btn-next-level').addEventListener('click', () => { AudioSys.click(); continueNextLevel(); });
+
+    function showVictoryModal() {
+      gamePaused = true;
+      document.getElementById('end-icon').textContent = '🏆';
+      document.getElementById('end-title').textContent = 'LEVEL 100 CONQUERED!';
+      document.getElementById('end-desc').textContent = 'You finished the ultimate ICT journey with Humility and Passion. Your permanent high scores are saved!';
+      document.getElementById('end-score').textContent = score.toLocaleString();
+      document.getElementById('end-best').textContent = highScores.bestScore.toLocaleString();
+      document.getElementById('end-best-lv').textContent = highScores.bestLevel;
+      document.getElementById('end-modal').classList.remove('hidden');
+      AudioSys.speak('Congratulations Deos! Humility has conquered all one hundred levels.', false);
+    }
+
+    function showGameOverModal() {
+      gamePaused = true;
+      document.getElementById('end-icon').textContent = '💔';
+      document.getElementById('end-title').textContent = 'DEFEATED';
+      document.getElementById('end-desc').textContent = 'Even when we fall, repentance and humility help us rise again. Your High Scores remain safely saved.';
+      document.getElementById('end-score').textContent = score.toLocaleString();
+      document.getElementById('end-best').textContent = highScores.bestScore.toLocaleString();
+      document.getElementById('end-best-lv').textContent = highScores.bestLevel;
+      document.getElementById('end-modal').classList.remove('hidden');
+    }
+
+    let currentMenuTab = 'inventory';
+    function openMenu(tab = 'inventory') {
+      currentMenuTab = tab;
+      gamePaused = true;
+      document.getElementById('menu-modal').classList.remove('hidden');
+      document.querySelectorAll('.menu-tab').forEach(b => {
+        if (b.dataset.tab === tab) {
+          b.className = 'menu-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500/30 text-sky-200 cursor-pointer';
+        } else {
+          b.className = 'menu-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 cursor-pointer';
+        }
+      });
+      renderMenuTab();
+    }
+    function renderMenuTab() {
+      const box = document.getElementById('menu-content');
+      if (currentMenuTab === 'inventory') {
+        box.innerHTML = `<div class="mb-3 flex justify-between text-xs"><span class="text-slate-300">Gold: <b class="text-amber-300">${player.gold}</b></span><span class="text-sky-300">ATK: <b>${player.atk}</b> | DEF: <b>${player.def}</b> | MaxHP: <b>${player.maxHp}</b></span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">` +
+          player.inventory.map((it, idx) => {
+            if (it.type === 'potion') {
+              return `<div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3 flex items-center justify-between">
+                <div><b class="text-emerald-300">${it.name}</b><div class="text-xs text-slate-400">Qty: ${it.count}</div></div>
+                <button onclick="window._usePotion(${idx})" class="btn-cyber px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Use</button>
+              </div>`;
+            }
+            return `<div class="bg-slate-900/80 border ${it.equipped ? 'border-amber-400' : 'border-slate-700'} rounded-xl p-3 flex items-center justify-between">
+              <div><b class="text-white">${it.name}</b><div class="text-xs text-slate-400">+${it.atk} ATK • +${it.def} DEF • +${it.hp} HP</div></div>
+              <button onclick="window._toggleEquip(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${it.equipped ? 'bg-amber-500/30 text-amber-200 border border-amber-400' : 'bg-slate-800 text-slate-200'}">${it.equipped ? 'Equipped' : 'Equip'}</button>
+            </div>`;
+          }).join('') + `</div>`;
+      } else if (currentMenuTab === 'skills') {
+        box.innerHTML = `<div class="mb-3 text-xs text-emerald-300 font-bold">Available Skill Points: <span class="text-base text-white">${player.skillPoints}</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">` +
+          player.skills.map((s, idx) => `
+            <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3 flex items-center justify-between">
+              <div><b class="text-sky-300">${s.name}</b> <span class="text-xs text-amber-300">(${s.rank}/${s.max})</span><div class="text-xs text-slate-400">${s.desc}</div></div>
+              <button onclick="window._upgradeSkill(${idx})" class="btn-gold px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${player.skillPoints <= 0 || s.rank >= s.max ? 'opacity-40' : ''}">+</button>
+            </div>
+          `).join('') + `</div>`;
+      } else if (currentMenuTab === 'quests') {
+        box.innerHTML = `<div class="space-y-3">` + quests.map(q => `
+          <div class="bg-slate-900/80 border ${q.done ? 'border-emerald-400/60' : 'border-slate-700'} rounded-xl p-3">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-white">${q.title} <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 ml-1">${q.type}</span></span>
+              <span class="text-xs font-bold ${q.done ? 'text-emerald-300' : 'text-amber-300'}">${q.done ? 'DONE' : `${q.progress}/${q.target}`}</span>
+            </div>
+            <p class="text-xs text-slate-300">${q.desc}</p>
+            <div class="text-[11px] text-slate-400 mt-1">Reward: ${q.rewardXp} XP • ${q.rewardGold} Gold</div>
+          </div>
+        `).join('') + `</div>`;
+      } else if (currentMenuTab === 'story') {
+        box.innerHTML = FULL_STORY_HTML;
+      }
+    }
+    window._usePotion = (idx) => {
+      const p = player.inventory[idx];
+      if (!p || p.count <= 0) return;
+      p.count--;
+      player.hp = Math.min(player.maxHp, player.hp + 60);
+      AudioSys.levelUp();
+      renderMenuTab();
+    };
+    window._toggleEquip = (idx) => {
+      const it = player.inventory[idx];
+      if (!it) return;
+      it.equipped = !it.equipped;
+      recalcPlayerStats();
+      AudioSys.click();
+      renderMenuTab();
+    };
+    window._upgradeSkill = (idx) => {
+      const s = player.skills[idx];
+      if (!s || player.skillPoints <= 0 || s.rank >= s.max) return;
+      player.skillPoints--;
+      s.rank++;
+      recalcPlayerStats();
+      AudioSys.levelUp();
+      renderMenuTab();
+    };
+
+    // ==================== INPUT & CAMERA CONTROLS ====================
+    const keys = {};
+    let camYaw = 0;
+    let isDragging = false;
+    let lastMouseX = 0;
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (e.code === 'Space' && gameStarted && !gamePaused) {
+        e.preventDefault();
+        triggerShockwave();
+      }
+      if (!gameStarted) return;
+      if (k === 'f' && !gamePaused) triggerAttack();
+      if (k === 'v') { firstPerson = !firstPerson; AudioSys.click(); showToast(firstPerson ? '🎥 First-Person View' : '🎥 Third-Person View'); }
+      if (k === 'i') openMenu('inventory');
+      if (k === 'k') openMenu('skills');
+      if (k === 'q') openMenu('story');
+      if (k === 'e' && !gamePaused) interactNearestNPC();
+      if (k === 'escape') {
+        document.getElementById('menu-modal').classList.add('hidden');
+        document.getElementById('rig-modal').classList.add('hidden');
+        document.getElementById('npc-modal').classList.add('hidden');
+        if (document.getElementById('boss-defeat-modal').classList.contains('hidden')) gamePaused = false;
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!gameStarted || gamePaused) return;
+      if (e.button === 0) triggerAttack();
+      isDragging = true; lastMouseX = e.clientX;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      camYaw -= (e.clientX - lastMouseX) * 0.006;
+      lastMouseX = e.clientX;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    function interactNearestNPC() {
+      let best = null, bestD = 5.5;
+      npcs.forEach(n => {
+        const d = Math.hypot(n.x - player.x, n.z - player.z);
+        if (d < bestD) { best = n; bestD = d; }
+      });
+      if (!best) return;
+      gamePaused = true;
+      document.getElementById('npc-modal-name').textContent = best.name;
+      document.getElementById('npc-modal-text').textContent = best.text;
+      document.getElementById('npc-modal').classList.remove('hidden');
+      AudioSys.speak(best.text, false);
+      if (best.questId === 'q_side1') {
+        const q = quests.find(x => x.id === 'q_side1');
+        if (q && !q.done) { q.progress = 1; completeQuest(q); }
+      }
+    }
+
+    // ==================== MINI-MAP RENDERER ====================
+    const mmCanvas = document.getElementById('minimap-canvas');
+    const mmCtx = mmCanvas.getContext('2d');
+    function drawMinimap() {
+      const w = mmCanvas.width, h = mmCanvas.height;
+      mmCtx.clearRect(0, 0, w, h);
+      const scale = w / (ARENA_HALF * 2.2);
+      const cx = w / 2, cy = h / 2;
+
+      // NPCs
+      mmCtx.fillStyle = '#34d399';
+      npcs.forEach(n => {
+        mmCtx.beginPath();
+        mmCtx.arc(cx + n.x * scale, cy + n.z * scale, 3, 0, Math.PI * 2);
+        mmCtx.fill();
+      });
+      // Enemies & Bosses
+      enemies.forEach(e => {
+        mmCtx.fillStyle = e.isBoss ? '#fbbf24' : '#f43f5e';
+        mmCtx.beginPath();
+        mmCtx.arc(cx + e.x * scale, cy + e.z * scale, e.isBoss ? 4.5 : 2.5, 0, Math.PI * 2);
+        mmCtx.fill();
+      });
+      // Player
+      mmCtx.fillStyle = '#38bdf8';
+      mmCtx.beginPath();
+      mmCtx.arc(cx + player.x * scale, cy + player.z * scale, 4, 0, Math.PI * 2);
+      mmCtx.fill();
+    }
+
+    // ==================== MAIN GAME LOOP ====================
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      // Rotate floating data particles & NPC markers
+      dataParticles.rotation.y += dt * 0.03;
+      npcs.forEach(n => {
+        n.marker.rotation.y += dt * 2.2;
+        n.marker.position.y = 3.0 + Math.sin(now * 0.004) * 0.2;
+      });
+
+      if (gameStarted && !gamePaused) {
+        // Camera yaw via Q/E
+        if (keys['q']) camYaw += dt * 2.0;
+        if (keys['e'] && !document.getElementById('npc-prompt').classList.contains('hidden')) {
+          // E reserved for NPC when near
+        }
+
+        // Player Movement
+        let moveX = 0, moveZ = 0;
+        if (keys['w'] || keys['arrowup']) moveZ -= 1;
+        if (keys['s'] || keys['arrowdown']) moveZ += 1;
+        if (keys['a'] || keys['arrowleft']) moveX -= 1;
+        if (keys['d'] || keys['arrowright']) moveX += 1;
+
+        player.isMoving = (moveX !== 0 || moveZ !== 0);
+        if (player.isMoving) {
+          const len = Math.hypot(moveX, moveZ);
+          moveX /= len; moveZ /= len;
+          const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+          const wx = moveX * cos + moveZ * sin;
+          const wz = -moveX * sin + moveZ * cos;
+          const speed = 10.5 * player.spd;
+          player.x = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, player.x + wx * speed * dt));
+          player.z = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, player.z + wz * speed * dt));
+          player.rotY = Math.atan2(wx, wz);
+          player.walkCycle += dt * 11;
+          player.stepTimer -= dt;
+          if (player.stepTimer <= 0) { AudioSys.step(); player.stepTimer = 0.34; }
+        }
+
+        // Cooldowns & Rig Animation
+        player.atkCooldown = Math.max(0, player.atkCooldown - dt);
+        player.swCooldown = Math.max(0, player.swCooldown - dt);
+        player.atkAnim = Math.max(0, player.atkAnim - dt);
+        player.swAnim = Math.max(0, player.swAnim - dt);
+
+        deosRig.root.position.set(player.x, 0, player.z);
+        deosRig.root.rotation.y = player.rotY;
+        deosRig.root.visible = !firstPerson;
+
+        // Articulated Breathing / Walk / Attack / Shockwave animation
+        deosRig.spine.position.y = 0.15 + Math.sin(now * 0.004) * 0.02;
+        if (player.isMoving) {
+          deosRig.leftLeg.rotation.x = Math.sin(player.walkCycle) * 0.55;
+          deosRig.rightLeg.rotation.x = -Math.sin(player.walkCycle) * 0.55;
+          deosRig.leftArm.rotation.x = -Math.sin(player.walkCycle) * 0.45;
+        } else {
+          deosRig.leftLeg.rotation.x *= 0.85;
+          deosRig.rightLeg.rotation.x *= 0.85;
+          deosRig.leftArm.rotation.x *= 0.85;
+        }
+        if (player.atkAnim > 0) {
+          deosRig.rightArm.rotation.x = -1.7 + Math.sin(player.atkAnim * 18) * 1.1;
+        } else if (player.swAnim > 0) {
+          deosRig.leftArm.rotation.x = -1.8;
+          deosRig.rightArm.rotation.x = -1.8;
+        } else {
+          deosRig.rightArm.rotation.x = player.isMoving ? Math.sin(player.walkCycle) * 0.45 : -0.15;
+        }
+
+        // Enemies AI & Combat
+        let nearestBoss = null;
+        for (let i = 0; i < enemies.length; i++) {
+          const e = enemies[i];
+          if (e.isBoss && (!nearestBoss || e.hp > nearestBoss.hp)) nearestBoss = e;
+          const dx = player.x - e.x;
+          const dz = player.z - e.z;
+          const dist = Math.hypot(dx, dz);
+          e.atkCd = Math.max(0, e.atkCd - dt);
+
+          if (dist > (e.isBoss ? 2.6 : 1.9)) {
+            e.x += (dx / dist) * e.spd * dt;
+            e.z += (dz / dist) * e.spd * dt;
+            e.walkCycle += dt * 7;
+            e.rig.leftLeg.rotation.x = Math.sin(e.walkCycle) * 0.45;
+            e.rig.rightLeg.rotation.x = -Math.sin(e.walkCycle) * 0.45;
+          } else if (e.atkCd <= 0) {
+            e.atkCd = e.isBoss ? 1.15 : 1.4;
+            const rawDmg = Math.max(3, e.atk - Math.round(player.def * 0.45));
+            player.hp = Math.max(0, player.hp - rawDmg);
+            showDamageNumber(player.x, 2.3, player.z, `-${rawDmg}`, '#f43f5e', '18px');
+            AudioSys.hit();
+            if (player.hp <= 0) {
+              showGameOverModal();
+              break;
+            }
+          }
+
+          e.rig.root.position.set(e.x, 0, e.z);
+          e.rig.root.rotation.y = Math.atan2(dx, dz);
+          if (e.hitFlash > 0) {
+            e.hitFlash -= dt;
+            e.rig.matBody.emissive.setHex(0xffffff);
+            e.rig.matBody.emissiveIntensity = 0.8;
+          } else {
+            e.rig.matBody.emissive.setHex(0x000000);
+            e.rig.matBody.emissiveIntensity = 0;
+          }
+        }
+
+        // Boss HUD
+        const bossHud = document.getElementById('boss-hud');
+        if (nearestBoss) {
+          bossHud.classList.remove('hidden');
+          document.getElementById('boss-name').textContent = `${nearestBoss.name} (Boss)`;
+          document.getElementById('boss-hp-text').textContent = `${Math.max(0, nearestBoss.hp)} / ${nearestBoss.maxHp}`;
+          document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (nearestBoss.hp / nearestBoss.maxHp) * 100)}%`;
+        } else {
+          bossHud.classList.add('hidden');
+        }
+
+        // Shockwave Rings VFX
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= dt;
+          sw.radius += (sw.maxRadius / 0.5) * dt;
+          sw.mesh.scale.set(sw.radius, sw.radius, 1);
+          sw.mesh.material.opacity = Math.max(0, sw.life / 0.55);
+          if (sw.life <= 0) {
+            scene.remove(sw.mesh);
+            shockwaves.splice(i, 1);
+          }
+        }
+
+        // Burst Particles
+        for (let i = burstParticles.length - 1; i >= 0; i--) {
+          const p = burstParticles[i];
+          p.life -= dt;
+          p.vy -= 14 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            burstParticles.splice(i, 1);
+          }
+        }
+
+        // Check NPC Proximity Prompt
+        let nearNpc = null;
+        npcs.forEach(n => {
+          if (Math.hypot(n.x - player.x, n.z - player.z) < 5.5) nearNpc = n;
+        });
+        const np = document.getElementById('npc-prompt');
+        if (nearNpc) {
+          np.classList.remove('hidden');
+          document.getElementById('npc-prompt-name').textContent = nearNpc.name;
+        } else {
+          np.classList.add('hidden');
+        }
+
+        // Update HUD
+        document.getElementById('hud-level').textContent = `LVL ${player.level} / 100`;
+        document.getElementById('hud-hp-text').textContent = `${Math.round(player.hp)} / ${player.maxHp}`;
+        document.getElementById('hud-hp-bar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+        document.getElementById('hud-xp-text').textContent = `${player.xp} / ${player.xpNext}`;
+        document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (player.xp / player.xpNext) * 100)}%`;
+        const swReady = player.swCooldown <= 0;
+        document.getElementById('hud-sw-text').textContent = swReady ? 'READY' : `${player.swCooldown.toFixed(1)}s`;
+        document.getElementById('hud-sw-bar').style.width = swReady ? '100%' : `${(1 - player.swCooldown / player.swMaxCooldown) * 100}%`;
+        document.getElementById('hud-score').textContent = score.toLocaleString();
+        document.getElementById('hud-mode').textContent = endlessMode ? `Endless Lv.${wave}` : `Story Wave ${wave}`;
+        document.getElementById('hud-foes').textContent = enemies.length;
+        drawMinimap();
+      }
+
+      // Camera Follow
+      if (!gameStarted) {
+        camera.position.set(Math.sin(now * 0.00025) * 26, 12, Math.cos(now * 0.00025) * 26);
+        camera.lookAt(0, 3, -4);
+      } else if (firstPerson) {
+        camera.position.set(player.x, 1.9, player.z);
+        camera.lookAt(player.x - Math.sin(camYaw) * 10, 1.8, player.z - Math.cos(camYaw) * 10);
+      } else {
+        const dist = 13.5, height = 7.5;
+        camera.position.set(
+          player.x + Math.sin(camYaw) * dist,
+          height,
+          player.z + Math.cos(camYaw) * dist
+        );
+        camera.lookAt(player.x, 1.8, player.z);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // ==================== INITIALIZATION & UI EVENTS ====================
+    function startGame() {
+      AudioSys.init();
+      AudioSys.click();
+      AudioSys.startMusic();
+
+      // Clear previous enemies
+      enemies.forEach(e => scene.remove(e.rig.root));
+      enemies = [];
+      shockwaves.forEach(s => scene.remove(s.mesh));
+      shockwaves = [];
+
+      const cls = CLASSES[selectedClass];
+      score = 0; wave = 1; endlessMode = false; bossesDefeatedTotal = 0;
+      player.level = 1; player.xp = 0; player.xpNext = 100; player.skillPoints = 0; player.gold = 50;
+      player.x = 0; player.z = 14; player.rotY = Math.PI;
+      player.swCooldown = 0; player.atkCooldown = 0;
+      player.skills.forEach(s => { s.rank = 0; });
+      recalcPlayerStats();
+      player.hp = player.maxHp;
+
+      document.getElementById('hud-class').textContent = cls.name;
+      document.getElementById('title-screen').classList.add('hidden');
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+
+      gameStarted = true;
+      gamePaused = false;
+      spawnWave();
+      updateHighScoreDisplays();
+    }
+
+    // Class Card selection
+    document.querySelectorAll('.class-card').forEach(card => {
+      card.addEventListener('click', () => {
+        selectedClass = card.dataset.class;
+        document.querySelectorAll('.class-card').forEach(c => {
+          c.className = 'class-card text-left rounded-2xl p-4 bg-slate-900/85 border-2 border-slate-700 hover:border-sky-400 transition cursor-pointer';
+        });
+        card.className = 'class-card text-left rounded-2xl p-4 bg-slate-900/85 border-2 border-sky-400 ring-2 ring-sky-400/30 transition cursor-pointer';
+        AudioSys.click();
+      });
+    });
+
+    document.getElementById('btn-play').addEventListener('click', startGame);
+    document.getElementById('btn-new-game').addEventListener('click', startGame);
+    document.getElementById('btn-title-story').addEventListener('click', () => openMenu('story'));
+    document.getElementById('btn-title-rig').addEventListener('click', () => document.getElementById('rig-modal').classList.remove('hidden'));
+    document.getElementById('btn-atk').addEventListener('click', triggerAttack);
+    document.getElementById('btn-sw').addEventListener('click', triggerShockwave);
+    document.getElementById('btn-cam').addEventListener('click', () => { firstPerson = !firstPerson; AudioSys.click(); });
+    document.getElementById('btn-inv').addEventListener('click', () => openMenu('inventory'));
+    document.getElementById('btn-skill').addEventListener('click', () => openMenu('skills'));
+    document.getElementById('btn-quest').addEventListener('click', () => openMenu('story'));
+    document.getElementById('btn-rig').addEventListener('click', () => { gamePaused = true; document.getElementById('rig-modal').classList.remove('hidden'); });
+    document.getElementById('btn-audio').addEventListener('click', (e) => {
+      AudioSys.muted = !AudioSys.muted;
+      e.target.textContent = AudioSys.muted ? '🔇 Muted' : '🔊 Audio';
+    });
+    document.querySelectorAll('.menu-tab').forEach(b => {
+      b.addEventListener('click', () => { AudioSys.click(); openMenu(b.dataset.tab); });
+    });
+    document.getElementById('btn-close-menu').addEventListener('click', () => {
+      document.getElementById('menu-modal').classList.add('hidden');
+      if (gameStarted) gamePaused = false;
+    });
+    document.getElementById('btn-close-rig').addEventListener('click', () => {
+      document.getElementById('rig-modal').classList.add('hidden');
+      if (gameStarted) gamePaused = false;
+    });
+    document.getElementById('btn-close-npc').addEventListener('click', () => {
+      document.getElementById('npc-modal').classList.add('hidden');
+      gamePaused = false;
+    });
+    document.getElementById('btn-npc-ok').addEventListener('click', () => {
+      document.getElementById('npc-modal').classList.add('hidden');
+      gamePaused = false;
+    });
+    document.getElementById('btn-npc-accept').addEventListener('click', () => {
+      document.getElementById('npc-modal').classList.add('hidden');
+      gamePaused = false;
+      showToast('📜 Quest updated! Press Q to view Quests.');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      updateHighScoreDisplays();
+      requestAnimationFrame(animate);
+    };
+  })();
+  </script>
+</body>
+</html>
